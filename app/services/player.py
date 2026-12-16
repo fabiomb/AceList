@@ -1,6 +1,7 @@
 import os
 import shutil
 import subprocess
+import sys
 from collections.abc import Callable, Iterable
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -19,19 +20,28 @@ class VlcNotFoundError(PlayerError):
     pass
 
 
-def vlc_candidates() -> list[Path]:
-    """Where the VLC installer puts the executable on Windows."""
-    roots = {os.environ.get(name) for name in ("ProgramFiles", "ProgramFiles(x86)", "ProgramW6432")}
-    return [Path(root) / "VideoLAN" / "VLC" / "vlc.exe" for root in sorted(filter(None, roots))]
+def vlc_candidates(platform: str = sys.platform) -> list[Path]:
+    """Where VLC is installed on Windows, macOS, or Linux (outside PATH)."""
+    if platform == "win32":
+        roots = {
+            os.environ.get(name) for name in ("ProgramFiles", "ProgramFiles(x86)", "ProgramW6432")
+        }
+        return [Path(root) / "VideoLAN" / "VLC" / "vlc.exe" for root in sorted(filter(None, roots))]
+    if platform == "darwin":
+        return [Path("/Applications/VLC.app/Contents/MacOS/VLC")]
+    return [Path("/snap/bin/vlc")]
 
 
 def find_vlc(
-    configured: str | None = VLC_PATH, *, candidates: Iterable[Path] | None = None
+    configured: str | None = VLC_PATH,
+    *,
+    candidates: Iterable[Path] | None = None,
+    platform: str = sys.platform,
 ) -> str | None:
     """Path of the VLC executable: the setting, the usual install folders, or PATH."""
     if configured:
         return configured if Path(configured).is_file() else None
-    for candidate in vlc_candidates() if candidates is None else candidates:
+    for candidate in vlc_candidates(platform) if candidates is None else candidates:
         if candidate.is_file():
             return str(candidate)
     return shutil.which("vlc")
@@ -45,6 +55,7 @@ def open_in_player(
     title: str | None = None,
     vlc_path: str | None = None,
     launcher: Callable[..., subprocess.Popen] = subprocess.Popen,
+    platform: str = sys.platform,
 ) -> StreamSession:
     """Starts the stream on the engine and opens its playback URL in VLC.
 
@@ -56,7 +67,7 @@ def open_in_player(
     content_id = parse_content_id(content_id)
     vlc = vlc_path or find_vlc()
     if not vlc:
-        raise VlcNotFoundError("VLC not found: install it or set ACELIST_VLC_PATH to vlc.exe")
+        raise VlcNotFoundError("VLC not found: install it or set ACELIST_VLC_PATH")
 
     stream = client.start_stream(content_id, kind)
     if urlsplit(stream.playback_url).scheme not in ("http", "https"):
@@ -69,6 +80,11 @@ def open_in_player(
     if title:
         command.append(f"--meta-title={title}")
     command.append(stream.playback_url)
+    detach: dict[str, object] = (
+        {"creationflags": getattr(subprocess, "DETACHED_PROCESS", 0)}
+        if platform == "win32"
+        else {"start_new_session": True}
+    )
     try:
         launcher(
             command,
@@ -76,8 +92,8 @@ def open_in_player(
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
             close_fds=True,
-            # On Windows VLC must outlive the app's console; elsewhere the flag is 0.
-            creationflags=getattr(subprocess, "DETACHED_PROCESS", 0),
+            # Detached so VLC outlives AceList's console on Windows and POSIX alike.
+            **detach,
         )
     except OSError as exc:
         _stop_quietly(client, stream)

@@ -1,7 +1,7 @@
-"""AceList.exe: prepares the database, starts the local server and opens the browser.
+"""AceList launcher: prepares the database, starts the local server and opens the browser.
 
-Also runs from source with `python -m app.launcher`. Messages are for the person who
-double-clicked the program, so they are in Spanish.
+Runs both from the packaged executable and from source with `python -m app.launcher`.
+Messages are for the person starting the program, so they are in Spanish.
 """
 
 import argparse
@@ -148,6 +148,7 @@ def main(argv: list[str] | None = None, *, server: Callable[[int], None] = serve
         return 1
 
     url = f"http://{HOST}:{port}/"
+    STATE_FILE.parent.mkdir(parents=True, exist_ok=True)
     STATE_FILE.write_text(json.dumps({"port": port}), encoding="utf-8")
     print(f"\nAceList funciona en {url}")
     print("Deja esta ventana abierta mientras lo uses; ciérrala o pulsa Ctrl+C para salir.\n")

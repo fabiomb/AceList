@@ -1,3 +1,4 @@
+from app.acestream import install
 from app.acestream.install import engine_candidates, find_engine_executable
 from app.db.models import Setting
 from app.services.settings import AppSettings, load_settings, save_settings
@@ -63,13 +64,46 @@ def test_engine_candidates_cover_appdata_and_program_files(monkeypatch):
     monkeypatch.setenv("ProgramFiles", "C:/PF")
     monkeypatch.delenv("ProgramFiles(x86)", raising=False)
 
-    found = [path.as_posix() for path in engine_candidates()]
+    found = [path.as_posix() for path in engine_candidates(platform="win32")]
 
     assert found == [
         "C:/Users/u/AppData/Roaming/ACEStream/engine/ace_engine.exe",
         "C:/Users/u/AppData/Local/ACEStream/engine/ace_engine.exe",
         "C:/PF/ACEStream/engine/ace_engine.exe",
     ]
+
+
+def test_linux_engine_candidates_include_native_and_wine_paths(monkeypatch, tmp_path):
+    monkeypatch.setenv("WINEPREFIX", str(tmp_path / "wine"))
+    monkeypatch.setattr(
+        install.shutil, "which", lambda name: "/usr/bin/wine" if name == "wine" else None
+    )
+
+    found = [path.as_posix() for path in engine_candidates(platform="linux")]
+
+    assert "/snap/bin/acestreamplayer.engine" in found
+    assert "/usr/bin/acestreamengine" in found
+    assert "/opt/acestream/start-engine" in found
+    assert any(p.endswith("/ACEStream/engine/ace_engine.exe") for p in found)
+
+
+def test_linux_engine_candidates_skip_wine_when_not_installed(monkeypatch):
+    monkeypatch.setattr(install.shutil, "which", lambda name: None)
+
+    found = [path.as_posix() for path in engine_candidates(platform="linux")]
+
+    assert not any(p.endswith(".exe") for p in found)
+
+
+def test_find_engine_falls_back_to_path_on_linux(monkeypatch):
+    monkeypatch.setattr(install, "engine_candidates", lambda platform: [])
+    monkeypatch.setattr(
+        install.shutil,
+        "which",
+        lambda name: "/usr/local/bin/acestreamengine" if name == "acestreamengine" else None,
+    )
+
+    assert find_engine_executable(platform="linux") == "/usr/local/bin/acestreamengine"
 
 
 def test_find_engine_returns_the_first_existing_candidate(tmp_path):

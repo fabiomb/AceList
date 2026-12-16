@@ -17,7 +17,11 @@ def resource_dir(frozen: bool = FROZEN) -> Path:
     return Path(getattr(sys, "_MEIPASS", ROOT_DIR)) if frozen else ROOT_DIR
 
 
-def default_data_dir(frozen: bool = FROZEN, environ: Mapping[str, str] = os.environ) -> Path:
+def default_data_dir(
+    frozen: bool = FROZEN,
+    environ: Mapping[str, str] = os.environ,
+    platform: str = sys.platform,
+) -> Path:
     """Where the database and screenshots go unless `ACELIST_DATA_DIR` says otherwise.
 
     The executable keeps them in the user's profile, so replacing the program folder on
@@ -25,8 +29,13 @@ def default_data_dir(frozen: bool = FROZEN, environ: Mapping[str, str] = os.envi
     """
     if not frozen:
         return ROOT_DIR / "data"
-    local = environ.get("LOCALAPPDATA") or str(Path.home() / "AppData" / "Local")
-    return Path(local) / "AceList"
+    if platform == "win32":
+        local = environ.get("LOCALAPPDATA") or str(Path.home() / "AppData" / "Local")
+        return Path(local) / "AceList"
+    if platform == "darwin":
+        return Path.home() / "Library" / "Application Support" / "AceList"
+    xdg = environ.get("XDG_DATA_HOME") or str(Path.home() / ".local" / "share")
+    return Path(xdg) / "acelist"
 
 
 RESOURCE_DIR = resource_dir()
