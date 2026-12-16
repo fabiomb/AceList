@@ -183,8 +183,8 @@ class SettingsForm:
             values[name] = number
 
         for name in _PATHS:
-            # Windows "Copy as path" wraps the path in quotes.
-            path = getattr(self, name).strip().strip('"')
+            # "Copy as path" on Windows or Linux terminals wraps the path in quotes.
+            path = getattr(self, name).strip().strip("\"'")
             if path and not Path(path).is_file():
                 self.errors[name] = "No existe ese archivo."
             values[name] = path or None

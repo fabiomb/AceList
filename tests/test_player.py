@@ -96,9 +96,16 @@ def test_candidates_are_under_the_program_files_folders(monkeypatch):
     monkeypatch.setenv("ProgramFiles(x86)", "C:/PF86")
     monkeypatch.delenv("ProgramW6432", raising=False)
 
-    found = {path.as_posix() for path in vlc_candidates()}
+    found = {path.as_posix() for path in vlc_candidates(platform="win32")}
 
     assert found == {"C:/PF/VideoLAN/VLC/vlc.exe", "C:/PF86/VideoLAN/VLC/vlc.exe"}
+
+
+def test_linux_and_macos_vlc_candidates():
+    assert [p.as_posix() for p in vlc_candidates(platform="linux")] == ["/snap/bin/vlc"]
+    assert [p.as_posix() for p in vlc_candidates(platform="darwin")] == [
+        "/Applications/VLC.app/Contents/MacOS/VLC"
+    ]
 
 
 # open_in_player
@@ -136,6 +143,19 @@ def test_without_a_title_only_the_url_is_passed(client, engine, vlc):
     open_in_player(client, HASH, vlc_path=vlc, launcher=launcher)
 
     assert launcher.calls[0][0] == [vlc, PLAYBACK]
+
+
+def test_player_detaches_differently_on_linux_and_windows(client, engine, vlc):
+    linux_launcher = FakeLauncher()
+    win_launcher = FakeLauncher()
+
+    open_in_player(client, HASH, vlc_path=vlc, launcher=linux_launcher, platform="linux")
+    open_in_player(client, HASH, vlc_path=vlc, launcher=win_launcher, platform="win32")
+
+    assert linux_launcher.calls[0][1]["start_new_session"] is True
+    assert "creationflags" not in linux_launcher.calls[0][1]
+    assert "creationflags" in win_launcher.calls[0][1]
+    assert "start_new_session" not in win_launcher.calls[0][1]
 
 
 def test_missing_vlc_never_touches_the_engine(client, engine, monkeypatch):

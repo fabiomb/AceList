@@ -57,12 +57,58 @@ def engine(web, monkeypatch):
 def test_start_engine_launches_it_without_a_shell(exe):
     launcher = Launcher()
 
-    start_engine(exe, launcher=launcher)
+    start_engine(exe, launcher=launcher, platform="win32")
 
     [(command, kwargs)] = launcher.calls
     assert command == [exe]
     assert "shell" not in kwargs
     assert kwargs["cwd"].endswith("engine")
+    assert "creationflags" in kwargs
+
+
+def test_start_engine_on_linux_adds_console_flag_and_detaches_session(tmp_path):
+    script = tmp_path / "acestream" / "start-engine"
+    script.parent.mkdir()
+    script.write_bytes(b"")
+    launcher = Launcher()
+
+    start_engine(str(script), launcher=launcher, platform="linux")
+
+    [(command, kwargs)] = launcher.calls
+    assert command == [str(script), "--client-console"]
+    assert kwargs["start_new_session"] is True
+    assert "creationflags" not in kwargs
+
+
+def test_start_engine_on_linux_runs_custom_wrapper_directly(tmp_path):
+    wrapper = tmp_path / "run-ace.sh"
+    wrapper.write_bytes(b"")
+    launcher = Launcher()
+
+    start_engine(str(wrapper), launcher=launcher, platform="linux")
+
+    [(command, _)] = launcher.calls
+    assert command == [str(wrapper)]
+
+
+def test_start_engine_on_linux_runs_windows_exe_via_wine(exe, monkeypatch):
+    monkeypatch.setattr(
+        install.shutil, "which", lambda name: "/usr/bin/wine" if name == "wine" else None
+    )
+    launcher = Launcher()
+
+    start_engine(exe, launcher=launcher, platform="linux")
+
+    [(command, kwargs)] = launcher.calls
+    assert command == ["/usr/bin/wine", exe]
+    assert kwargs["start_new_session"] is True
+
+
+def test_start_engine_on_linux_rejects_exe_without_wine(exe, monkeypatch):
+    monkeypatch.setattr(install.shutil, "which", lambda name: None)
+
+    with pytest.raises(EngineStartError, match="wine"):
+        start_engine(exe, launcher=Launcher(), platform="linux")
 
 
 def test_start_engine_needs_the_file(tmp_path):
@@ -140,7 +186,7 @@ def test_start_without_an_executable_says_where_to_set_it(web, engine, monkeypat
 
     fragment = web.post("/engine/start").text
 
-    assert "No se encontró ace_engine.exe" in fragment
+    assert "No se encontró el ejecutable de Ace Stream" in fragment
     assert engine.launched == []
 
 

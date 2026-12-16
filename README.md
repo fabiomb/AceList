@@ -22,12 +22,12 @@ Catálogo local de enlaces Acestream. Valida el Content ID, comprueba si hay pee
 
 ## Requisitos
 
-- Windows 10 u 11 de 64 bits.
-- [Ace Stream Media](https://www.acestream.org/) instalado (su engine responde en `http://127.0.0.1:6878`). AceList puede abrirlo con el botón **Iniciar** de la barra superior.
+- Windows 10 u 11 de 64 bits, o Linux (probado en Kubuntu/Ubuntu).
+- [Ace Stream Media](https://www.acestream.org/) instalado (su engine responde en `http://127.0.0.1:6878`). AceList puede abrirlo con el botón **Iniciar** de la barra superior (en Linux detecta el engine nativo y también instalaciones bajo Wine).
 - [VLC](https://www.videolan.org/vlc/) para reproducir.
 - [ffmpeg](https://ffmpeg.org/download.html) para las capturas (opcional: sin ffmpeg los canales se verifican igual, sin imagen).
 
-No hace falta instalar Python: el ejecutable lo lleva dentro.
+En Windows, el ejecutable lleva Python dentro. En Linux, basta con Python 3.11 o superior.
 
 ## Instalación
 
@@ -76,14 +76,21 @@ Esa versión guarda los datos en la carpeta `data\` del código. Para llevarlos 
 
 Borra la carpeta del programa. Si tampoco quieres conservar tus canales, borra `%LOCALAPPDATA%\AceList`.
 
-## Desde el código
+## Desde el código (Linux y Windows)
 
-Si prefieres ejecutarlo desde el código fuente (necesita [Python](https://www.python.org/downloads/) 3.11 o superior):
+Si ejecutas desde el código fuente (necesita [Python](https://www.python.org/downloads/) 3.11 o superior):
+
+**Linux:**
+
+1. Clona el repositorio.
+2. Ejecuta `./start.sh` (o `./start.sh --port 8080`, `./start.sh --no-browser`).
+
+**Windows:**
 
 1. Descarga o clona el repositorio.
-2. Haz doble clic en **`start.bat`**.
+2. Haz doble clic en **`start.bat`** (o desde PowerShell `.\start.ps1 -Port 8080`, `.\start.ps1 -NoBrowser`).
 
-La primera vez crea el entorno virtual e instala las dependencias (tarda un minuto). Después aplica las migraciones, arranca el servidor y abre el navegador. Los datos quedan en la carpeta `data\` del repositorio. Desde PowerShell, `.\start.ps1 -Port 8080` usa otro puerto y `.\start.ps1 -NoBrowser` no abre el navegador.
+La primera vez crea el entorno virtual (`.venv`) e instala las dependencias. Después aplica las migraciones, arranca el servidor y abre el navegador. Los datos quedan en la carpeta `data/` del repositorio.
 
 ## Uso
 
@@ -113,12 +120,12 @@ Los valores de *Ajustes* se guardan en la base de datos y tienen prioridad. Las 
 
 | Variable | Por defecto | Uso |
 |----------|-------------|-----|
-| `ACELIST_DATA_DIR` | `%LOCALAPPDATA%\AceList` (ejecutable) o `data` (código) | Carpeta de la base de datos (`acelist.db`) y las capturas (`screenshots/`). |
-| `ACELIST_PORT` | `8000` | Puerto local con `start.bat`; el ejecutable usa `--port`. |
+| `ACELIST_DATA_DIR` | `%LOCALAPPDATA%\AceList` (Windows), `~/.local/share/acelist` (Linux empaquetado) o `data` (código) | Carpeta de la base de datos (`acelist.db`) y las capturas (`screenshots/`). |
+| `ACELIST_PORT` | `8000` | Puerto local con `start.bat`/`start.sh`; el lanzador usa `--port`. |
 | `ACELIST_ENGINE_URL` | `http://127.0.0.1:6878` | URL del engine de Ace Stream. |
 | `ACELIST_ENGINE_TIMEOUT` | `15` | Segundos de espera de cada petición al engine. |
-| `ACELIST_VLC_PATH` | autodetección | Ruta de `vlc.exe`. |
-| `ACELIST_FFMPEG_PATH` | `PATH` | Ruta de `ffmpeg.exe`. |
+| `ACELIST_VLC_PATH` | autodetección | Ruta del ejecutable de VLC. |
+| `ACELIST_FFMPEG_PATH` | `PATH` | Ruta del ejecutable de ffmpeg. |
 | `ACELIST_SCREENSHOT_TIMEOUT` | `30` | Segundos máximos para sacar una captura. |
 | `ACELIST_CHECK_CONCURRENCY` | `2` | Verificaciones simultáneas en segundo plano. |
 

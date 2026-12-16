@@ -10,16 +10,32 @@ def test_from_source_the_data_stays_in_the_repository():
 
 def test_the_executable_keeps_data_in_the_user_profile():
     data_dir = config.default_data_dir(
-        frozen=True, environ={"LOCALAPPDATA": r"C:\Users\u\AppData\Local"}
+        frozen=True, environ={"LOCALAPPDATA": r"C:\Users\u\AppData\Local"}, platform="win32"
     )
 
     assert data_dir == Path(r"C:\Users\u\AppData\Local") / "AceList"
 
 
 def test_without_localappdata_the_profile_is_found_anyway():
-    data_dir = config.default_data_dir(frozen=True, environ={})
+    data_dir = config.default_data_dir(frozen=True, environ={}, platform="win32")
 
     assert data_dir == Path.home() / "AppData" / "Local" / "AceList"
+
+
+def test_on_linux_the_executable_uses_xdg_data_home():
+    data_dir = config.default_data_dir(
+        frozen=True, environ={"XDG_DATA_HOME": "/home/u/.data"}, platform="linux"
+    )
+    fallback = config.default_data_dir(frozen=True, environ={}, platform="linux")
+
+    assert data_dir == Path("/home/u/.data") / "acelist"
+    assert fallback == Path.home() / ".local" / "share" / "acelist"
+
+
+def test_on_macos_the_executable_uses_application_support():
+    data_dir = config.default_data_dir(frozen=True, environ={}, platform="darwin")
+
+    assert data_dir == Path.home() / "Library" / "Application Support" / "AceList"
 
 
 def test_resources_come_from_the_repository_when_running_from_source():
